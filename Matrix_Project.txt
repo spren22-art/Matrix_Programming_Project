@@ -1,0 +1,521 @@
+/* ENEE150 Section 0201
+
+Author: Sean Renehan
+
+Purpose: This program performs a variety of matrix operations for matrices up to 10x10.
+It can perform addition, subtraction, multiplication, transpose, reverse, scalar multiplication,
+find the determinant, and find the maximum value in a matrix.
+
+There are 3 seperate recursive functions implemented in the code:
+1. det() - Computes the determinant of a square matrix using Laplace expansion; recursively calculates minors until reaching 1x1 or 2x2 base cases.
+2. maximum() - Finds the maximum value in a matrix by recursively looking at each element row by row and stores all positions with the max value.
+3. scalarMult() - Performs scalar multiplication by recursively by looking at each element and multiplying it by the scalar.
+*/
+
+#include <stdio.h>
+#include <stdlib.h>
+
+// Global variables for the max function
+int gMax; // current max value
+int gMaxCount; // number of times max occurs
+int gMaxRow[100]; // rows of max occurrences
+int gMaxCol[100]; // cols of max occurrences
+
+// Determinant recursive function, used for calculating the determinant
+// long long used for calculating large matrix determinants
+long long det(int A[10][10], int n){
+    int col, i, j, r, c;
+    long long determinant = 0;
+    long long sign;
+    int minor[10][10];
+    // Base case 1x1 matrix
+    if (n == 1)
+        return A[0][0];
+    // Base case 2x2 matrix    
+    if (n == 2)
+        return A[0][0] * A[1][1] - A[0][1] * A[1][0];
+    for (col = 0; col < n; col++)
+    {
+        r = 0;
+        for (i = 1; i < n; i++)
+        {
+            c = 0;
+            for (j = 0; j < n; j++)
+            {
+                if (j == col) continue;
+                minor[r][c] = A[i][j];
+                c++;
+            }
+            r++;
+        }
+        // sign determination for matrix
+        if (col % 2 == 0) sign = 1; else sign = -1;
+         // Recursive call on the minor
+        determinant += sign * A[0][col] * det(minor, n - 1);
+    }
+    return determinant;
+}
+// max function, determines the highest value contained within the matrix
+// Recursive maximum function (stores multiple positions if max occurs more than once)
+void maximum(int M[50][10][10], int matrixIndex, int rows, int cols, int r, int c){
+    // Base case last row
+    if (r >= rows) return;
+
+    // Check current element
+    if (M[matrixIndex][r][c] > gMax) {
+        gMax = M[matrixIndex][r][c];
+        gMaxCount = 1;
+        gMaxRow[0] = r;
+        gMaxCol[0] = c;
+    } else if (M[matrixIndex][r][c] == gMax) {
+        gMaxRow[gMaxCount] = r;
+        gMaxCol[gMaxCount] = c;
+        gMaxCount++;
+    }
+
+    // Move to next column
+    if (c + 1 < cols) {
+        maximum(M, matrixIndex, rows, cols, r, c + 1);
+    } 
+    // End of row move to next row and make column 0
+    else {
+        maximum(M, matrixIndex, rows, cols, r + 1, 0);
+    }
+}
+// Recursive scalar multiplication for a matrix
+void scalarMult(int matrix[10][10], int rows, int cols, int result[10][10], int scalar, int r, int c) {
+    if (r >= rows) return;// base case all rows are complete
+    if (c >= cols) { //end of row
+        scalarMult(matrix, rows, cols, result, scalar, r + 1, 0);
+        return;
+    }
+    result[r][c] = matrix[r][c] * scalar;   // multiply current element
+    scalarMult(matrix, rows, cols, result, scalar, r, c + 1); // next column
+}
+// Beginning of main function
+int main(int argc, char *argv[]){
+    int rowI, colI;
+    int counterRI;
+    int counterCI;
+    int matI;
+    int M[50][10][10];
+    int sizes[50][2];
+    int R[10][10];
+    int selector;
+    int matrix1;
+    int matrix2;
+    int rows1;
+    int cols1;
+    int rows2;
+    int cols2;
+    int retries;
+    int multtrack;
+    int scalar;
+
+    // Check arguments to ensure that there are four if not exit program
+    if (argc != 4){
+        printf("Usage: executable k matrix_file output\n");
+        exit(0);
+    }
+    
+    // open the files provided in the command line, and assign an integer value to k
+    FILE *from = fopen(argv[2], "r");
+    FILE *to = fopen(argv[3], "w");
+    if (!from) { printf("Error opening input file.\n"); exit(1); }
+    if (!to) { printf("Error opening output file.\n"); exit(1); }
+
+    int k = atoi(argv[1]);
+
+    // Read matrices from file and print them to the output for the user to select matrices
+    for (matI = 0; matI < k; matI++){
+        fscanf(from, "%i %i", &rowI, &colI);
+        sizes[matI][0] = rowI;
+        sizes[matI][1] = colI;
+        
+        printf("M[%i]:\n", matI);
+        fprintf(to, "M[%i]:\n", matI);
+        for (counterRI = 0; counterRI < rowI; counterRI++){
+            for (counterCI = 0; counterCI < colI; counterCI++){
+                fscanf(from, "%i", &M[matI][counterRI][counterCI]);
+                printf("%i ", M[matI][counterRI][counterCI]);
+                fprintf(to, "%i ", M[matI][counterRI][counterCI]);
+            }
+            printf("\n");
+            fprintf(to, "\n");
+        }
+        printf("\n");
+        fprintf(to, "\n");
+    }
+    // Main menu loop
+    while (1){
+        // Main menu display user can select from
+        printf("\n1. Addition\n");
+        printf("2. Subtraction\n");
+        printf("3. Multiplication\n");
+        printf("4. Transpose\n");
+        printf("5. Reverse\n");
+        printf("6. Scalar Multiplication\n");
+        printf("7. Find Determinant\n");
+        printf("8. Find the Maximum Value\n");
+        printf("9. Exit\n");
+        printf("\nSelect a matrix operation to perform (1-9):\n");
+
+        // Number corresponds with different operations on the menu
+        scanf("%i", &selector);
+
+        // For addition, subtraction, and multiplication verify that the matrix being selected is valid
+        // Three opportunities to get this correct if it is not correct then it sends the user back to main menu
+        if (selector == 1 || selector == 2 || selector == 3){
+            retries = 0;
+            while (retries < 3){
+                printf("\nSelect the first matrix (0-%d): ", k - 1);
+                scanf("%i", &matrix1);
+                if (matrix1 >= 0 && matrix1 < k) break;
+                printf("Invalid input. Try again.\n");
+                retries++;
+            }
+            if (retries == 3) { printf("Too many invalid attempts. Returning to menu.\n"); continue; }
+
+            retries = 0;
+            while (retries < 3){
+                printf("\nSelect the second matrix (0-%d): ", k - 1);
+                scanf("%i", &matrix2);
+                if (matrix2 >= 0 && matrix2 < k) break;
+                printf("Invalid input. Try again.\n");
+                retries++;
+            }
+            if (retries == 3) { printf("Too many invalid attempts. Returning to menu.\n"); continue; }
+
+            rows1 = sizes[matrix1][0];
+            cols1 = sizes[matrix1][1];
+            rows2 = sizes[matrix2][0];
+            cols2 = sizes[matrix2][1];
+        }
+        // Addition operation
+        if (selector == 1){
+            //Check to ensure that the rows and coloumns are the same size for addition
+            if (rows1 != rows2 || cols1 != cols2){
+                printf("Error: matrices must be the same size for addition.\n");
+                fprintf(to, "Error: matrices must be the same size for addition.\n");
+                continue;
+            }
+            for (counterRI = 0; counterRI < rows1; counterRI++)
+                for (counterCI = 0; counterCI < cols1; counterCI++)
+                    R[counterRI][counterCI] = M[matrix1][counterRI][counterCI] + M[matrix2][counterRI][counterCI];
+
+            printf("\nAddition:\n\n");
+            fprintf(to, "\nAddition:\n\n2");        
+            // print Matrix 1
+            printf("M[%d]:\n", matrix1);
+            fprintf(to, "M[%d]:\n", matrix1);
+            for (counterRI = 0; counterRI < rows1; counterRI++){
+                for (counterCI = 0; counterCI < cols1; counterCI++){
+                    printf("%i ", M[matrix1][counterRI][counterCI]);
+                    fprintf(to, "%i ", M[matrix1][counterRI][counterCI]);
+                }
+                printf("\n");
+                fprintf(to, "\n");
+            }
+
+            printf("\n+\n");
+            fprintf(to, "\n+\n");
+
+            // print Matrix 2
+            printf("\nM[%d]:\n", matrix2);
+            fprintf(to, "\nM[%d]:\n", matrix2);
+            for (counterRI = 0; counterRI < rows2; counterRI++){
+                for (counterCI = 0; counterCI < cols2; counterCI++){
+                    printf("%i ", M[matrix2][counterRI][counterCI]);
+                    fprintf(to, "%i ", M[matrix2][counterRI][counterCI]);
+                }
+                printf("\n");
+                fprintf(to, "\n");
+            }
+
+            printf("\n=\n\n");
+            fprintf(to, "\n=\n\n");
+            for (counterRI = 0; counterRI < rows1; counterRI++){
+                for (counterCI = 0; counterCI < cols1; counterCI++){
+                    printf("%i ", R[counterRI][counterCI]);
+                    fprintf(to, "%i ", R[counterRI][counterCI]);
+                }
+                printf("\n");
+                fprintf(to, "\n");
+            }
+        }
+        // Subtraction operation
+        if (selector == 2){
+            //Check to ensure that the rows and coloumns are the same size for subtraction
+            if (rows1 != rows2 || cols1 != cols2){
+                printf("Error: matrices must be the same size for subtraction.\n");
+                continue;
+            }
+
+            for (counterRI = 0; counterRI < rows1; counterRI++)
+                for (counterCI = 0; counterCI < cols1; counterCI++)
+                    R[counterRI][counterCI] = M[matrix1][counterRI][counterCI] - M[matrix2][counterRI][counterCI];
+
+            printf("\nSubtraction:\n\n");
+            fprintf(to, "\nSubtraction:\n\n");        
+            // print Matrix 1
+           printf("M[%d]:\n", matrix1);
+            fprintf(to, "M[%d]:\n", matrix1);
+            for (counterRI = 0; counterRI < rows1; counterRI++){
+                for (counterCI = 0; counterCI < cols1; counterCI++){
+                    printf("%i ", M[matrix1][counterRI][counterCI]);
+                    fprintf(to, "%i ", M[matrix1][counterRI][counterCI]);
+                }
+                printf("\n");
+                fprintf(to, "\n");
+            }
+
+            printf("\n-\n");
+            fprintf(to, "\n-\n");
+
+            // print Matrix 2
+            printf("\nM[%d]:\n", matrix2);
+            fprintf(to, "\nM[%d]:\n", matrix2);
+            for (counterRI = 0; counterRI < rows2; counterRI++){
+                for (counterCI = 0; counterCI < cols2; counterCI++){
+                    printf("%i ", M[matrix2][counterRI][counterCI]);
+                    fprintf(to, "%i ", M[matrix2][counterRI][counterCI]);
+                }
+                printf("\n");
+                fprintf(to, "\n");
+            }
+            // print result
+            printf("\n=\n\n");
+            fprintf(to, "\n=\n\n");
+            for (counterRI = 0; counterRI < rows1; counterRI++){
+                for (counterCI = 0; counterCI < cols1; counterCI++){
+                    printf("%i ", R[counterRI][counterCI]);
+                    fprintf(to, "%i ", R[counterRI][counterCI]);
+                }
+                printf("\n");
+                fprintf(to, "\n");
+            }
+        }
+        // Multiplication operation
+        if (selector == 3){
+            //Check to ensure that the columns of matrix1 is the same size of the rows in matrix 2 for multiplication
+            if (cols1 != rows2){
+                printf("Error: columns of first matrix must equal rows of second.\n");
+                continue;
+            }
+
+            for (counterRI = 0; counterRI < rows1; counterRI++)
+                for (counterCI = 0; counterCI < cols2; counterCI++)
+                {
+                    R[counterRI][counterCI] = 0;
+                    for (multtrack = 0; multtrack < cols1; multtrack++)
+                        R[counterRI][counterCI] += M[matrix1][counterRI][multtrack] * M[matrix2][multtrack][counterCI];
+                }
+
+            printf("\nMultiplication:\n\n");
+            fprintf(to, "\nMultiplication:\n\n");    
+            // print Matrix 1
+            printf("M[%d]:\n", matrix1);
+            fprintf(to, "M[%d]:\n", matrix1);
+            for (counterRI = 0; counterRI < rows1; counterRI++){
+                for (counterCI = 0; counterCI < cols1; counterCI++){
+                    printf("%i ", M[matrix1][counterRI][counterCI]);
+                    fprintf(to, "%i ", M[matrix1][counterRI][counterCI]);
+                }
+                printf("\n");
+                fprintf(to, "\n");
+            }
+
+            printf("\nX\n");
+            fprintf(to, "\nX\n");
+
+            // print Matrix 2
+            printf("\nM[%d]:\n", matrix2);
+            fprintf(to, "\nM[%d]:\n", matrix2);
+            for (counterRI = 0; counterRI < rows2; counterRI++){
+                for (counterCI = 0; counterCI < cols2; counterCI++){
+                    printf("%i ", M[matrix2][counterRI][counterCI]);
+                    fprintf(to, "%i ", M[matrix2][counterRI][counterCI]);
+                }
+                printf("\n");
+                fprintf(to, "\n");
+            }
+            
+            // print result
+            printf("\n=\n\n");
+            fprintf(to, "\n=\n\n");
+            for (counterRI = 0; counterRI < rows1; counterRI++){
+                for (counterCI = 0; counterCI < cols2; counterCI++){
+                    printf("%i ", R[counterRI][counterCI]);
+                    fprintf(to, "%i ", R[counterRI][counterCI]);
+                }
+                printf("\n");
+                fprintf(to, "\n");
+            }
+        }
+        // Transpose
+        if (selector == 4){
+            retries = 0;
+            // ensures that the matrix selected is a valid matrix
+            while (retries < 3){
+                printf("\nSelect matrix to transpose (0-%d): ", k - 1);
+                scanf("%i", &matrix1);
+                if (matrix1 >= 0 && matrix1 < k) break;
+                retries++;
+            }
+            if (retries == 3) continue;
+
+            rows1 = sizes[matrix1][0]; cols1 = sizes[matrix1][1];
+            for (counterRI = 0; counterRI < rows1; counterRI++)
+                for (counterCI = 0; counterCI < cols1; counterCI++)
+                    R[counterCI][counterRI] = M[matrix1][counterRI][counterCI];
+
+            
+            printf("\nTranspose of M[%d]:\n", matrix1);
+            fprintf(to, "\nTranspose of M[%d]:\n", matrix1);
+            for (counterRI = 0; counterRI < cols1; counterRI++){
+                for (counterCI = 0; counterCI < rows1; counterCI++){
+                    printf("%i ", R[counterRI][counterCI]);
+                    fprintf(to, "%i ", R[counterRI][counterCI]);
+                }
+                printf("\n");
+                fprintf(to, "\n");
+            }
+        }
+        // Reverse Operation
+        if (selector == 5){
+            retries = 0;
+            // ensures that the matrix selected is a valid matrix
+            while (retries < 3){
+                printf("\nSelect matrix to reverse (0-%d): ", k - 1);
+                scanf("%i", &matrix1);
+                if (matrix1 >= 0 && matrix1 < k) break;
+                retries++;
+            }
+            if (retries == 3) continue;
+
+            rows1 = sizes[matrix1][0]; cols1 = sizes[matrix1][1];
+            for (counterRI = 0; counterRI < rows1; counterRI++)
+                for (counterCI = 0; counterCI < cols1; counterCI++)
+                    R[counterRI][counterCI] = M[matrix1][rows1 - 1 - counterRI][cols1 - 1 - counterCI];
+
+            printf("\nReverse of M[%d]:\n", matrix1);
+            fprintf(to, "\nReverse of M[%d]:\n", matrix1);
+            for (counterRI = 0; counterRI < rows1; counterRI++)
+            {
+                for (counterCI = 0; counterCI < cols1; counterCI++)
+                {
+                    printf("%i ", R[counterRI][counterCI]);
+                    fprintf(to, "%i ", R[counterRI][counterCI]);
+                }
+                printf("\n");
+                fprintf(to, "\n");
+            }
+        }
+        // Scalar Multiplication operation
+        if (selector == 6){
+            retries = 0;
+            // ensures that the matrix selected is a valid matrix
+            while (retries < 3){
+                printf("\nSelect matrix to multiply by scalar (0-%d): ", k - 1);
+                scanf("%i", &matrix1);
+                if (matrix1 >= 0 && matrix1 < k) break;
+                retries++;
+            }
+            if (retries == 3) continue;
+
+            printf("\nEnter scalar value: ");
+            scanf("%i", &scalar);
+
+            rows1 = sizes[matrix1][0];
+            cols1 = sizes[matrix1][1];
+
+            // call recursive function starting at row 0, column 0
+            scalarMult(M[matrix1], rows1, cols1, R, scalar, 0, 0);
+
+            printf("\nScalar Multplication of M[%d] by a scalar quantity of %d :\n", matrix1, scalar);
+            fprintf(to, "\nScalar Multiplication of M[%d] by a scalar quantity of %d :\n", matrix1, scalar);
+            for (counterRI = 0; counterRI < rows1; counterRI++){
+             for (counterCI = 0; counterCI < cols1; counterCI++){
+             printf("%i ", R[counterRI][counterCI]);
+             fprintf(to, "%i ", R[counterRI][counterCI]);
+            }
+            printf("\n");
+            fprintf(to, "\n");
+            }
+        }
+        // Determinant
+        if (selector == 7){
+            retries = 0;
+            // ensures that the matrix selected is a valid matrix
+            while (retries < 3){
+                printf("\nSelect matrix for determinant (0-%d): ", k - 1);
+                scanf("%i", &matrix1);
+                if (matrix1 >= 0 && matrix1 < k) break;
+                retries++;
+            }
+            if (retries == 3) continue;
+
+            rows1 = sizes[matrix1][0]; cols1 = sizes[matrix1][1];
+            if (rows1 != cols1)
+            {
+                printf("Not square. Cannot compute determinant.\n");
+                fprintf(to, "Not square. Cannot compute determinant.\n");
+                continue;
+            }
+            printf("\nDeterminant:\n");
+            fprintf(to, "\nDeterminant:\n");
+            long long d = det(M[matrix1], rows1);
+            printf("Determinant of M[%i] = %lld\n", matrix1, d);
+            fprintf(to, "Determinant of M[%i] = %lld\n", matrix1, d);
+        }
+        // Determines the maximum value of a matrix
+        if (selector == 8){
+        retries = 0;
+        // ensure a valid matrix is selected
+        while (retries < 3){
+        printf("\nSelect matrix to find max (0-%d): ", k - 1);
+        scanf("%i", &matrix1);
+        if (matrix1 >= 0 && matrix1 < k) break;
+        retries++;
+    }
+        if (retries == 3) continue;
+
+        rows1 = sizes[matrix1][0];
+        cols1 = sizes[matrix1][1];
+
+        // Initialize globals for recursion
+        gMax = M[matrix1][0][0];
+        gMaxCount = 0;
+
+        // Start recursion at row 0, column 0
+        maximum(M, matrix1, rows1, cols1, 0, 0);
+
+        // Print all positions
+        printf("\nMaximum:\n");
+        fprintf(to, "\nMaximum:\n");
+        fprintf(to, "M[%d] max value %d at positions: ", matrix1, gMax);
+        printf("M[%d] max value %d at positions: ", matrix1, gMax);
+
+    {
+        int posIndex;
+        for (posIndex = 0; posIndex < gMaxCount; posIndex++){
+            printf("(%d,%d) ", gMaxRow[posIndex] + 1, gMaxCol[posIndex] + 1);
+            fprintf(to, "(%d,%d) ", gMaxRow[posIndex] + 1, gMaxCol[posIndex] + 1);
+        }
+    }
+
+    printf("\n");
+    fprintf(to, "\n");
+}
+        // exit
+        if (selector == 9){
+            // closes the files
+            fclose(from);
+            fclose(to);
+            return 0;
+        }
+    }
+    printf("\nGoodbye!");
+    fprintf(to, "\nGoodbye!");
+    return 0;
+}
